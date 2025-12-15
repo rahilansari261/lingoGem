@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   StyleSheet, 
   Text, 
@@ -7,41 +7,48 @@ import {
   ScrollView, 
   SafeAreaView, 
   StatusBar,
-  Dimensions,
-  Animated,
-  Image
+  Dimensions
 } from 'react-native';
 import { 
   X, 
   Check, 
-  ChevronRight, 
   Star, 
   Home, 
   User, 
   Trophy, 
   Shield, 
-  Gift, 
-  Lock, 
-  Volume2 
-} from 'lucide-react-native';
+  Gift,
+  Volume2
+} from 'lucide-react';
 
 // --- Constants & Types ---
 const { width } = Dimensions.get('window');
+
+// Duolingo Dark Theme Colors
 const COLORS = {
-  background: '#131F24',
-  cardBg: '#131F24', // Dark background for cards (transparent/bordered)
-  cardBorder: '#37464F',
-  cardActiveBg: '#1D2B36',
-  cardActiveBorder: '#1CB0F6',
-  primary: '#58CC02',
-  primaryDark: '#46A302',
-  secondary: '#1CB0F6',
-  secondaryDark: '#1899D6',
+  background: '#131F24',      // Main Dark Background
+  cardBg: '#131F24',
+  cardBorder: '#37464F',      // Dark Gray Border
+  cardHover: '#1D2B36',
+  
+  primary: '#58CC02',         // Green
+  primaryDark: '#46A302',     // Dark Green (Shadow)
+  
+  secondary: '#1CB0F6',       // Blue
+  secondaryDark: '#1899D6',   // Dark Blue (Shadow)
+  
+  highlight: '#FFC800',       // Yellow/Gold
+  highlightDark: '#E5B400',
+  
+  purple: '#9558B5',
+  
   white: '#FFFFFF',
   gray: '#AFAFAF',
-  darkGray: '#202F36',
-  highlight: '#FFC800',
-  error: '#FF4B4B'
+  darkGray: '#4B4B4B',
+  
+  error: '#FF4B4B',
+  
+  progressTrack: '#37464F'
 };
 
 type ScreenName = 'SPLASH' | 'LANGUAGE' | 'PROFICIENCY' | 'SOURCE' | 'REASON' | 'GOAL' | 'LOADING' | 'HOME' | 'PROFILE';
@@ -57,15 +64,34 @@ const DuoButton = ({
 }: any) => {
   const [isPressed, setIsPressed] = useState(false);
   
-  const bgColor = variant === 'primary' ? COLORS.primary : COLORS.background;
-  const borderColor = variant === 'primary' ? COLORS.primaryDark : COLORS.cardBorder;
-  const textColor = variant === 'primary' ? COLORS.background : COLORS.white; // Text on green is dark in Duo dark mode usually, or white. Let's stick to dark on green for contrast or white. Screenshots show Black text on Green button.
-  
+  let bgColor = COLORS.primary;
+  let borderColor = COLORS.primaryDark;
+  let textColor = '#000000'; // Black text on Green
+
+  if (variant === 'secondary') {
+    bgColor = COLORS.background;
+    borderColor = COLORS.cardBorder;
+    textColor = COLORS.secondary;
+  } else if (variant === 'outline') {
+    bgColor = 'transparent';
+    borderColor = COLORS.cardBorder;
+    textColor = COLORS.white;
+  } else if (variant === 'ghost') {
+    bgColor = 'transparent';
+    borderColor = 'transparent';
+    textColor = COLORS.secondary;
+  }
+
+  // Override for specific 'continue' button look in dark mode (Green with black text)
+  if (variant === 'primary') {
+     textColor = '#131F24'; 
+  }
+
   return (
     <TouchableOpacity
       activeOpacity={1}
-      onPressIn={() => setIsPressed(true)}
-      onPressOut={() => setIsPressed(false)}
+      onPressIn={() => !disabled && setIsPressed(true)}
+      onPressOut={() => !disabled && setIsPressed(false)}
       onPress={onPress}
       disabled={disabled}
       style={[
@@ -74,13 +100,14 @@ const DuoButton = ({
           backgroundColor: bgColor,
           borderColor: borderColor,
           borderBottomWidth: isPressed ? 0 : 4,
+          borderWidth: variant === 'outline' ? 2 : 0,
           transform: [{ translateY: isPressed ? 4 : 0 }],
           opacity: disabled ? 0.5 : 1
         },
         style
       ]}
     >
-      <Text style={[styles.buttonText, { color: variant === 'primary' ? '#000' : COLORS.gray }]}>
+      <Text style={[styles.buttonText, { color: textColor }]}>
         {title}
       </Text>
     </TouchableOpacity>
@@ -97,29 +124,29 @@ const SelectionCard = ({ label, icon, selected, onPress }: any) => (
     activeOpacity={0.7}
   >
     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-      {icon && <Text style={{ fontSize: 24, marginRight: 12 }}>{icon}</Text>}
+      {icon && <Text style={{ fontSize: 24, marginRight: 16 }}>{icon}</Text>}
       <Text style={[styles.selectionText, selected && { color: COLORS.secondary }]}>{label}</Text>
     </View>
-    {selected && (
-        <View style={styles.radioSelected}>
-            <Check size={16} color="white" strokeWidth={4} />
-        </View>
-    )}
-    {!selected && (
-         <View style={styles.radioUnselected} />
-    )}
+    
+    <View style={[
+        styles.radioCircle,
+        selected ? styles.radioSelected : styles.radioUnselected
+    ]}>
+        {selected && <Check size={14} color="white" strokeWidth={4} />}
+    </View>
   </TouchableOpacity>
 );
 
 const ProgressBar = ({ progress }: { progress: number }) => (
-  <View style={styles.progressContainer}>
+  <View style={styles.progressTrack}>
     <View style={[styles.progressBar, { width: `${progress * 100}%` }]} />
   </View>
 );
 
 const Mascot = ({ text }: { text?: string }) => (
   <View style={styles.mascotContainer}>
-    <Text style={{ fontSize: 80 }}>🦉</Text>
+    {/* Emoji as Mascot Placeholder */}
+    <Text style={{ fontSize: 90 }}>🦉</Text>
     {text && (
       <View style={styles.speechBubble}>
         <Text style={styles.speechText}>{text}</Text>
@@ -148,9 +175,9 @@ const LoadingScreen = ({ onNext }: any) => {
 
     return (
         <View style={styles.centerContainer}>
-             <Mascot />
-             <Text style={styles.title}>Course is being prepared...</Text>
-             <Text style={styles.subtitle}>Joining 3.2 million people learning English on Duolingo!</Text>
+             <Text style={{ fontSize: 80, marginBottom: 20 }}>🦉</Text>
+             <Text style={styles.loadingTitle}>Course is being prepared...</Text>
+             <Text style={styles.loadingSubtitle}>Joining 3.2 million people learning English on Duolingo!</Text>
         </View>
     )
 }
@@ -176,6 +203,7 @@ const SelectionScreen = ({
 
   return (
     <SafeAreaView style={styles.container}>
+      {/* Custom Header */}
       <View style={styles.header}>
         {onBack && (
           <TouchableOpacity onPress={onBack} style={{ marginRight: 16 }}>
@@ -186,23 +214,30 @@ const SelectionScreen = ({
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 20 }}>
-            <Mascot />
-            <View style={[styles.speechBubble, { marginLeft: 10, flex: 1 }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 30, paddingHorizontal: 4 }}>
+            <Text style={{ fontSize: 60, marginRight: 10 }}>🦉</Text>
+            <View style={[styles.speechBubble, { flex: 1 }]}>
                 <Text style={styles.speechText}>{title}</Text>
-                <View style={[styles.speechTail, { left: -8, bottom: 20, transform: [{rotate: '90deg'}] }]} />
+                <View style={[styles.speechTail, { 
+                    left: -10, 
+                    bottom: '50%',
+                    top: '50%',
+                    transform: [{rotate: '90deg'}, {translateX: 6}] 
+                }]} />
             </View>
         </View>
 
-        {options.map((opt: any) => (
-          <SelectionCard
-            key={opt.id}
-            label={opt.label}
-            icon={opt.icon}
-            selected={selected.includes(opt.id)}
-            onPress={() => toggleOption(opt.id)}
-          />
-        ))}
+        <View style={styles.optionsContainer}>
+            {options.map((opt: any) => (
+              <SelectionCard
+                key={opt.id}
+                label={opt.label}
+                icon={opt.icon}
+                selected={selected.includes(opt.id)}
+                onPress={() => toggleOption(opt.id)}
+              />
+            ))}
+        </View>
       </ScrollView>
 
       <View style={styles.footer}>
@@ -217,101 +252,130 @@ const SelectionScreen = ({
 };
 
 const HomeScreen = ({ onNavigate }: any) => {
-  const lessons = Array.from({ length: 12 }).map((_, i) => ({
-    id: i,
-    locked: i > 2,
-    completed: i < 2,
-    stars: i < 2 ? 3 : 0,
-    type: i === 3 ? 'chest' : i === 7 ? 'trophy' : 'star'
-  }));
+  // Mock Data for the Path
+  const nodes = [
+    { id: 1, status: 'completed', type: 'star', color: COLORS.primary },
+    { id: 2, status: 'completed', type: 'star', color: COLORS.primary },
+    { id: 3, status: 'completed', type: 'chest', color: COLORS.highlight },
+    { id: 4, status: 'active', type: 'star', color: COLORS.primary },
+    { id: 5, status: 'locked', type: 'star', color: COLORS.gray },
+    { id: 6, status: 'locked', type: 'trophy', color: COLORS.gray },
+    { id: 7, status: 'locked', type: 'star', color: COLORS.gray },
+    { id: 8, status: 'locked', type: 'star', color: COLORS.gray },
+  ];
 
   return (
     <SafeAreaView style={styles.container}>
       {/* Top Bar */}
       <View style={styles.topBar}>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Text style={{ fontSize: 24, marginRight: 8 }}>🇮🇳</Text>
+        <TouchableOpacity style={styles.flagButton}>
+            <Text style={{ fontSize: 22 }}>🇮🇳</Text>
+        </TouchableOpacity>
+        
+        <View style={styles.statContainer}>
+            <Text style={{fontSize: 16, marginRight: 4}}>🔥</Text>
+            <Text style={[styles.statText, {color: COLORS.highlight}]}>0</Text>
         </View>
-        <View style={styles.statPill}>
-            <Text style={{ color: COLORS.error, fontWeight: 'bold', marginRight: 4 }}>🔥</Text>
-            <Text style={{ color: COLORS.error, fontWeight: 'bold' }}>0</Text>
+        
+        <View style={styles.statContainer}>
+            <Text style={{fontSize: 16, marginRight: 4}}>💎</Text>
+            <Text style={[styles.statText, {color: COLORS.secondary}]}>246</Text>
         </View>
-        <View style={styles.statPill}>
-            <Text style={{ color: COLORS.secondary, fontWeight: 'bold', marginRight: 4 }}>💎</Text>
-            <Text style={{ color: COLORS.secondary, fontWeight: 'bold' }}>246</Text>
-        </View>
-        <View style={styles.statPill}>
-            <Text style={{ color: COLORS.error, fontWeight: 'bold', marginRight: 4 }}>❤️</Text>
-            <Text style={{ color: COLORS.error, fontWeight: 'bold' }}>5</Text>
+        
+        <View style={styles.statContainer}>
+            <Text style={{fontSize: 16, marginRight: 4}}>❤️</Text>
+            <Text style={[styles.statText, {color: COLORS.error}]}>5</Text>
         </View>
       </View>
 
       <View style={styles.unitHeader}>
-         <View>
-            <Text style={styles.unitSubtext}>SECTION 1, UNIT 1</Text>
-            <Text style={styles.unitTitle}>Pair letters and sounds</Text>
+         <View style={{flex: 1}}>
+            <Text style={styles.unitSectionText}>SECTION 1, UNIT 1</Text>
+            <Text style={styles.unitTitleText}>Pair letters and sounds</Text>
          </View>
-         <View style={styles.guideIcon}>
+         <TouchableOpacity style={styles.guideButton}>
             <Text style={{fontSize: 20}}>📖</Text>
-         </View>
+         </TouchableOpacity>
       </View>
 
-      <ScrollView contentContainerStyle={styles.pathContainer}>
-        {lessons.map((lesson, index) => {
-          // Sine wave path logic
-          const amplitude = 70;
-          const xOffset = Math.sin(index * 0.9) * amplitude;
-          
-          return (
-            <View key={index} style={[styles.nodeRow, { transform: [{ translateX: xOffset }] }]}>
-              <TouchableOpacity 
-                style={[
-                    styles.node, 
-                    lesson.completed ? styles.nodeCompleted : lesson.locked ? styles.nodeLocked : styles.nodeActive
-                ]}
-                activeOpacity={0.9}
-              >
-                {lesson.type === 'chest' ? (
-                     <Gift color={lesson.locked ? COLORS.gray : COLORS.highlight} size={32} />
-                ) : lesson.type === 'trophy' ? (
-                     <Trophy color={lesson.locked ? COLORS.gray : COLORS.highlight} size={32} />
-                ) : lesson.completed ? (
-                    <Check color={COLORS.white} size={32} strokeWidth={4} />
-                ) : (
-                    <Star color={COLORS.white} size={32} fill={COLORS.white} />
-                )}
-                
-                {/* 3D Effect for Node */}
-                <View style={[
-                    styles.nodeShadow, 
-                    lesson.completed ? { backgroundColor: COLORS.highlight } : 
-                    lesson.locked ? { backgroundColor: COLORS.cardBorder } : { backgroundColor: COLORS.primaryDark }
-                ]} />
-              </TouchableOpacity>
-            </View>
-          );
-        })}
-        <Mascot />
-        <View style={{height: 100}} />
+      <ScrollView contentContainerStyle={styles.pathScroll}>
+        <View style={styles.pathWrapper}>
+            {nodes.map((node, index) => {
+              // Sine wave calculation
+              const xOffset = Math.sin(index * 0.8) * 60;
+              const isActive = node.status === 'active';
+              
+              return (
+                <View 
+                    key={node.id} 
+                    style={[
+                        styles.nodeRow, 
+                        { transform: [{ translateX: xOffset }] }
+                    ]}
+                >
+                  <TouchableOpacity 
+                    activeOpacity={0.9}
+                    style={[
+                        styles.circleNode,
+                        { backgroundColor: node.status === 'locked' ? '#202F36' : node.color }
+                    ]}
+                  >
+                    {/* Icon */}
+                    {node.type === 'chest' ? (
+                         <Gift size={32} color={node.status === 'locked' ? '#4B4B4B' : '#8A5902'} fill={node.status === 'locked' ? '#4B4B4B' : '#FFC800'} />
+                    ) : node.type === 'trophy' ? (
+                         <Trophy size={32} color={node.status === 'locked' ? '#4B4B4B' : '#C78D00'} />
+                    ) : node.status === 'completed' ? (
+                        <Check size={36} color="#00000040" strokeWidth={4} />
+                    ) : (
+                        <Star size={32} color="#FFFFFF" fill="#FFFFFF" />
+                    )}
+
+                    {/* Active State Tooltip */}
+                    {isActive && (
+                        <View style={styles.startTooltip}>
+                            <Text style={styles.startTooltipText}>START</Text>
+                            <View style={styles.tooltipArrow} />
+                        </View>
+                    )}
+                  </TouchableOpacity>
+                  
+                  {/* 3D Depth Layer */}
+                  <View style={[
+                      styles.nodeDepth,
+                      { 
+                          backgroundColor: node.status === 'locked' ? '#141D22' : 
+                                           node.type === 'chest' ? '#B58900' :
+                                           node.color === COLORS.primary ? COLORS.primaryDark : COLORS.secondaryDark 
+                      }
+                  ]} />
+                </View>
+              );
+            })}
+        </View>
+        
+        <View style={{ alignItems: 'center', marginTop: 40 }}>
+            <Text style={{fontSize: 80}}>🦉</Text>
+        </View>
+        <View style={{height: 120}} />
       </ScrollView>
       
-      {/* Bottom Tab Bar */}
-      <View style={styles.bottomBar}>
-        <TouchableOpacity style={styles.tabItem}>
-            <Home color={COLORS.primary} size={28} fill={COLORS.primary} opacity={0.2} />
-            <Home color={COLORS.primary} size={28} style={{position: 'absolute'}} />
+      {/* Bottom Navigation */}
+      <View style={styles.bottomNav}>
+        <TouchableOpacity style={styles.navItem}>
+            <Home size={28} color={COLORS.primary} fill={COLORS.primary} strokeWidth={2.5} />
         </TouchableOpacity>
-        <TouchableOpacity style={styles.tabItem}>
-            <Text style={{fontSize: 26, opacity: 0.5}}>क</Text>
+        <TouchableOpacity style={styles.navItem}>
+             <Text style={{fontSize: 24, color: COLORS.gray, fontWeight: 'bold', opacity: 0.7}}>क</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.tabItem}>
-             <User color={COLORS.gray} size={28} onPress={() => onNavigate('PROFILE')} />
+        <TouchableOpacity style={styles.navItem} onPress={() => onNavigate('PROFILE')}>
+             <User size={28} color={COLORS.gray} strokeWidth={2.5} />
         </TouchableOpacity>
-        <TouchableOpacity style={styles.tabItem}>
-             <Shield color={COLORS.gray} size={28} />
+        <TouchableOpacity style={styles.navItem}>
+             <Shield size={28} color={COLORS.gray} strokeWidth={2.5} />
         </TouchableOpacity>
-        <TouchableOpacity style={styles.tabItem}>
-             <Trophy color={COLORS.gray} size={28} />
+        <TouchableOpacity style={styles.navItem}>
+             <Trophy size={28} color={COLORS.gray} strokeWidth={2.5} />
         </TouchableOpacity>
       </View>
     </SafeAreaView>
@@ -322,99 +386,111 @@ const ProfileScreen = ({ onNavigate }: any) => (
   <SafeAreaView style={styles.container}>
      <View style={styles.profileHeader}>
         <View style={{flex: 1}} />
-        <Text style={styles.headerTitle}>Profile</Text>
+        <Text style={styles.screenTitle}>Profile</Text>
         <View style={{flex: 1, alignItems: 'flex-end'}}>
              <Text style={{fontSize: 24}}>⚙️</Text>
         </View>
      </View>
 
      <ScrollView contentContainerStyle={{padding: 20}}>
-         <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start'}}>
-             <View>
+         <View style={styles.profileCard}>
+             <View style={{flex: 1}}>
                  <Text style={styles.profileName}>Rahil</Text>
-                 <Text style={styles.profileHandle}>@maverick.ansari</Text>
-                 <Text style={styles.profileJoinDate}>Joined September 2016</Text>
-                 <View style={{flexDirection: 'row', marginTop: 12, gap: 16}}>
-                     <Text style={styles.profileStat}>Followers <Text style={{fontWeight: 'bold', color: COLORS.white}}>12</Text></Text>
-                     <Text style={styles.profileStat}>Following <Text style={{fontWeight: 'bold', color: COLORS.white}}>9</Text></Text>
+                 <Text style={styles.profileUsername}>@maverick.ansari</Text>
+                 <Text style={styles.profileJoin}>Joined September 2016</Text>
+                 
+                 <View style={styles.followStats}>
+                     <View style={{marginRight: 20}}>
+                         <Text style={styles.followLabel}>Followers</Text>
+                         <Text style={styles.followCount}>12</Text>
+                     </View>
+                     <View>
+                         <Text style={styles.followLabel}>Following</Text>
+                         <Text style={styles.followCount}>9</Text>
+                     </View>
                  </View>
              </View>
-             <View style={styles.avatarLarge}>
-                  <Text style={{fontSize: 50}}>🟤</Text>
+             <View style={styles.avatarContainer}>
+                 <Text style={{fontSize: 40}}>🟤</Text>
              </View>
          </View>
 
-         <View style={{flexDirection: 'row', gap: 10, marginVertical: 20}}>
-             <TouchableOpacity style={[styles.buttonContainer, {flex: 1, height: 45, backgroundColor: COLORS.secondary, borderColor: COLORS.secondaryDark, borderBottomWidth: 4}]}>
-                  <Text style={[styles.buttonText, {color: COLORS.background}]}>ADD FRIENDS</Text>
+         <View style={styles.actionRow}>
+             <TouchableOpacity style={[styles.actionButton, { flex: 1, marginRight: 10, backgroundColor: COLORS.secondary, borderColor: COLORS.secondaryDark }]}>
+                  <Text style={styles.actionButtonText}>ADD FRIENDS</Text>
              </TouchableOpacity>
-             <TouchableOpacity style={[styles.buttonContainer, {width: 50, height: 45, backgroundColor: COLORS.background, borderColor: COLORS.cardBorder, borderBottomWidth: 4, borderWidth: 2}]}>
+             <TouchableOpacity style={[styles.actionButton, { width: 50, backgroundColor: 'transparent', borderColor: COLORS.cardBorder, borderWidth: 2 }]}>
                   <Text style={{fontSize: 20}}>📤</Text>
              </TouchableOpacity>
          </View>
 
          <View style={styles.divider} />
 
-         <Text style={styles.sectionTitle}>Overview</Text>
-         <View style={styles.statsGrid}>
-             <View style={styles.statBox}>
-                 <Text style={{fontSize: 24, marginBottom: 4}}>🔥</Text>
-                 <Text style={styles.statValue}>0</Text>
-                 <Text style={styles.statLabel}>Day streak</Text>
+         <Text style={styles.sectionHeader}>Overview</Text>
+         <View style={styles.statsRow}>
+             <View style={styles.statCard}>
+                 <Text style={{fontSize: 24}}>🔥</Text>
+                 <Text style={styles.statVal}>0</Text>
+                 <Text style={styles.statLbl}>Day streak</Text>
              </View>
-             <View style={styles.statBox}>
-                 <Text style={{fontSize: 24, marginBottom: 4}}>⚡</Text>
-                 <Text style={styles.statValue}>9850 XP</Text>
-                 <Text style={styles.statLabel}>Total XP</Text>
+             <View style={styles.statCard}>
+                 <Text style={{fontSize: 24}}>⚡</Text>
+                 <Text style={styles.statVal}>9850 XP</Text>
+                 <Text style={styles.statLbl}>Total XP</Text>
              </View>
-             <View style={styles.statBox}>
-                 <Text style={{fontSize: 24, marginBottom: 4}}>🛡️</Text>
-                 <Text style={styles.statValue}>Emerald</Text>
-                 <Text style={styles.statLabel}>Current league</Text>
+         </View>
+         <View style={[styles.statsRow, {marginTop: 10}]}>
+             <View style={styles.statCard}>
+                 <Text style={{fontSize: 24}}>🛡️</Text>
+                 <Text style={styles.statVal}>Emerald</Text>
+                 <Text style={styles.statLbl}>Current league</Text>
              </View>
-             <View style={styles.statBox}>
-                 <Text style={{fontSize: 24, marginBottom: 4}}>🇮🇳</Text>
-                 <Text style={styles.statValue}>8</Text>
-                 <Text style={styles.statLabel}>Hindi Score</Text>
+             <View style={styles.statCard}>
+                 <Text style={{fontSize: 24}}>🇮🇳</Text>
+                 <Text style={styles.statVal}>8</Text>
+                 <Text style={styles.statLbl}>Hindi Score</Text>
              </View>
          </View>
 
-         <Text style={styles.sectionTitle}>Achievements</Text>
-         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginTop: 10}}>
-             {[1,2,3].map(i => (
-                 <View key={i} style={styles.badge}>
-                      <View style={{width: 60, height: 60, backgroundColor: COLORS.highlight, borderRadius: 30, marginBottom: 8}} />
-                      <Text style={{color: COLORS.white, fontWeight: 'bold'}}>Level {i}</Text>
-                 </View>
-             ))}
+         <Text style={[styles.sectionHeader, {marginTop: 30}]}>Achievements</Text>
+         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+             <View style={styles.badgeItem}>
+                  <View style={styles.badgeCircle} />
+                  <Text style={styles.badgeText}>Level 1</Text>
+             </View>
+             <View style={styles.badgeItem}>
+                  <View style={[styles.badgeCircle, {backgroundColor: '#B58900'}]} />
+                  <Text style={styles.badgeText}>Level 10</Text>
+             </View>
+             <View style={styles.badgeItem}>
+                  <View style={[styles.badgeCircle, {backgroundColor: COLORS.secondary}]} />
+                  <Text style={styles.badgeText}>Level 5</Text>
+             </View>
          </ScrollView>
-
      </ScrollView>
-     
-     {/* Bottom Bar reused */}
-      <View style={styles.bottomBar}>
-        <TouchableOpacity style={styles.tabItem} onPress={() => onNavigate('HOME')}>
-            <Home color={COLORS.gray} size={28} />
+
+     {/* Bottom Nav Reused */}
+     <View style={styles.bottomNav}>
+        <TouchableOpacity style={styles.navItem} onPress={() => onNavigate('HOME')}>
+            <Home size={28} color={COLORS.gray} strokeWidth={2.5} />
         </TouchableOpacity>
-        <TouchableOpacity style={styles.tabItem}>
-            <Text style={{fontSize: 26, opacity: 0.5}}>क</Text>
+        <TouchableOpacity style={styles.navItem}>
+             <Text style={{fontSize: 24, color: COLORS.gray, fontWeight: 'bold', opacity: 0.7}}>क</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.tabItem}>
-             <User color={COLORS.secondary} size={28} fill={COLORS.secondary} opacity={0.2} />
-             <User color={COLORS.secondary} size={28} style={{position: 'absolute'}} />
+        <TouchableOpacity style={styles.navItem}>
+             <User size={28} color={COLORS.secondary} fill={COLORS.secondary} strokeWidth={2.5} />
         </TouchableOpacity>
-        <TouchableOpacity style={styles.tabItem}>
-             <Shield color={COLORS.gray} size={28} />
+        <TouchableOpacity style={styles.navItem}>
+             <Shield size={28} color={COLORS.gray} strokeWidth={2.5} />
         </TouchableOpacity>
-        <TouchableOpacity style={styles.tabItem}>
-             <Trophy color={COLORS.gray} size={28} />
+        <TouchableOpacity style={styles.navItem}>
+             <Trophy size={28} color={COLORS.gray} strokeWidth={2.5} />
         </TouchableOpacity>
       </View>
   </SafeAreaView>
-)
+);
 
-
-// --- Main App Logic ---
+// --- Main App Component ---
 
 export default function App() {
   const [screen, setScreen] = useState<ScreenName>('SPLASH');
@@ -436,6 +512,7 @@ export default function App() {
               { id: 'es', label: 'Spanish', icon: '🇪🇸' },
               { id: 'fr', label: 'French', icon: '🇫🇷' },
               { id: 'de', label: 'German', icon: '🇩🇪' },
+              { id: 'jp', label: 'Japanese', icon: '🇯🇵' },
             ]}
           />
         );
@@ -450,6 +527,7 @@ export default function App() {
               { id: '1', label: 'I\'m new to Hindi', icon: '📊' },
               { id: '2', label: 'I know some common words', icon: '💬' },
               { id: '3', label: 'I can have basic conversations', icon: '🗣️' },
+              { id: '4', label: 'I can talk about various topics', icon: '📈' },
             ]}
           />
         );
@@ -463,6 +541,7 @@ export default function App() {
                 options={[
                     { id: 'news', label: 'News/Article/Blog', icon: '📰'},
                     { id: 'yt', label: 'YouTube', icon: '▶️'},
+                    { id: 'google', label: 'Google Search', icon: '🔍'},
                     { id: 'tv', label: 'TV', icon: '📺'},
                     { id: 'tik', label: 'TikTok', icon: '🎵'},
                 ]}
@@ -478,8 +557,9 @@ export default function App() {
             multiSelect
             options={[
               { id: 'travel', label: 'Prepare for travel', icon: '✈️' },
-              { id: 'career', label: 'Boost my career', icon: '💼' },
               { id: 'people', label: 'Connect with people', icon: '🫂' },
+              { id: 'career', label: 'Boost my career', icon: '💼' },
+              { id: 'edu', label: 'Support my education', icon: '🎓' },
               { id: 'fun', label: 'Just for fun', icon: '🎉' },
             ]}
           />
@@ -492,10 +572,10 @@ export default function App() {
             onBack={() => setScreen('REASON')}
             onNext={() => setScreen('LOADING')}
             options={[
-              { id: 'casual', label: 'Casual (3 min/day)' },
-              { id: 'regular', label: 'Regular (10 min/day)' },
-              { id: 'serious', label: 'Serious (15 min/day)' },
-              { id: 'intense', label: 'Intense (30 min/day)' },
+              { id: 'casual', label: 'Casual (3 min / day)' },
+              { id: 'regular', label: 'Regular (10 min / day)' },
+              { id: 'serious', label: 'Serious (15 min / day)' },
+              { id: 'intense', label: 'Intense (30 min / day)' },
             ]}
           />
         );
@@ -511,12 +591,10 @@ export default function App() {
   };
 
   return (
-    <>
-      <StatusBar barStyle="light-content" backgroundColor={COLORS.background} />
-      <View style={styles.appContainer}>
+    <View style={styles.appContainer}>
+        <StatusBar barStyle="light-content" />
         {renderScreen()}
-      </View>
-    </>
+    </View>
   );
 }
 
@@ -524,172 +602,133 @@ const styles = StyleSheet.create({
   appContainer: {
     flex: 1,
     backgroundColor: COLORS.background,
+    height: '100%',
+    width: '100%'
   },
   container: {
     flex: 1,
     backgroundColor: COLORS.background,
+    width: '100%',
+    maxWidth: 500, // Mobile constraints for web view
+    alignSelf: 'center',
+    borderRightWidth: 1,
+    borderLeftWidth: 1,
+    borderColor: '#333'
   },
   centerContainer: {
     flex: 1,
-    backgroundColor: COLORS.background,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 20
+    padding: 20,
+    backgroundColor: COLORS.background,
   },
-  // Header & Bars
+  // Header
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     padding: 16,
+    height: 60
   },
-  progressContainer: {
+  progressTrack: {
     flex: 1,
     height: 16,
-    backgroundColor: '#37464F',
-    borderRadius: 10,
-    overflow: 'hidden',
+    backgroundColor: COLORS.progressTrack,
+    borderRadius: 8,
+    marginLeft: 16,
+    overflow: 'hidden'
   },
   progressBar: {
     height: '100%',
     backgroundColor: COLORS.primary,
-    borderRadius: 10,
+    borderRadius: 8
   },
-  topBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 2,
-    borderBottomColor: COLORS.cardBorder
-  },
-  statPill: {
-      flexDirection: 'row',
-      alignItems: 'center',
-  },
-  unitHeader: {
-      backgroundColor: COLORS.primary,
-      padding: 16,
-      marginHorizontal: 16,
-      marginTop: 20,
-      borderRadius: 16,
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      borderBottomWidth: 4,
-      borderColor: COLORS.primaryDark
-  },
-  unitSubtext: {
-      color: COLORS.primaryDark,
-      fontWeight: '800',
-      textTransform: 'uppercase',
-      fontSize: 12,
-      marginBottom: 4
-  },
-  unitTitle: {
-      color: COLORS.white,
-      fontWeight: 'bold',
-      fontSize: 18
-  },
-  guideIcon: {
-      width: 40,
-      height: 40,
-      backgroundColor: 'rgba(0,0,0,0.1)',
-      borderRadius: 12,
-      justifyContent: 'center',
-      alignItems: 'center'
-  },
-  // Content
-  scrollContent: {
-    padding: 24,
-    paddingBottom: 120,
-  },
+  // Typography
   title: {
+      color: COLORS.white,
       fontSize: 22,
       fontWeight: 'bold',
-      color: COLORS.white,
-      textAlign: 'center',
-      marginTop: 20
-  },
-  subtitle: {
-      fontSize: 16,
-      color: COLORS.gray,
-      textAlign: 'center',
-      marginTop: 10,
-      lineHeight: 24
+      textAlign: 'center'
   },
   // Mascot & Speech
   mascotContainer: {
     alignItems: 'center',
-    marginBottom: 20,
+    justifyContent: 'center',
+    marginBottom: 40
   },
   speechBubble: {
-    borderWidth: 2,
-    borderColor: '#37464F',
-    borderRadius: 16,
-    padding: 16,
     backgroundColor: COLORS.background,
-    position: 'relative',
+    borderWidth: 2,
+    borderColor: COLORS.cardBorder,
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 10
   },
   speechText: {
     color: COLORS.white,
     fontSize: 18,
-    fontWeight: '600',
     lineHeight: 24,
+    fontWeight: '600'
   },
   speechTail: {
     position: 'absolute',
-    bottom: -10,
-    left: '50%',
-    marginLeft: -10,
-    width: 20,
-    height: 20,
+    width: 14,
+    height: 14,
     backgroundColor: COLORS.background,
     borderRightWidth: 2,
     borderBottomWidth: 2,
-    borderColor: '#37464F',
-    transform: [{ rotate: '45deg' }]
+    borderColor: COLORS.cardBorder,
+    transform: [{ rotate: '45deg' }],
+    bottom: -8,
+    left: '50%',
+    marginLeft: -7
   },
-  // Selection Cards
+  // Selection
+  scrollContent: {
+    paddingHorizontal: 16,
+    paddingBottom: 100
+  },
+  optionsContainer: {
+      gap: 12
+  },
   selectionCard: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    justifyContent: 'space-between',
     backgroundColor: COLORS.background,
     borderWidth: 2,
     borderColor: COLORS.cardBorder,
     borderRadius: 16,
     padding: 16,
-    marginBottom: 12,
-    minHeight: 60,
+    minHeight: 64,
+    marginBottom: 0
   },
   selectionCardSelected: {
-    backgroundColor: '#1CB0F620',
     borderColor: COLORS.secondary,
+    backgroundColor: '#1CB0F615'
   },
   selectionText: {
-    fontSize: 17,
-    fontWeight: 'bold',
     color: COLORS.white,
+    fontSize: 16,
+    fontWeight: 'bold',
+    flex: 1
   },
-  radioUnselected: {
+  radioCircle: {
       width: 24,
       height: 24,
       borderRadius: 12,
       borderWidth: 2,
-      borderColor: COLORS.cardBorder
-  },
-  radioSelected: {
-      width: 24,
-      height: 24,
-      borderRadius: 12,
-      backgroundColor: COLORS.secondary,
-      borderColor: COLORS.secondary,
-      borderWidth: 2,
+      borderColor: COLORS.cardBorder,
       justifyContent: 'center',
       alignItems: 'center'
   },
-  // Buttons
+  radioUnselected: {
+      borderColor: COLORS.darkGray
+  },
+  radioSelected: {
+      borderColor: COLORS.secondary,
+      backgroundColor: COLORS.secondary
+  },
+  // Footer / Buttons
   footer: {
     position: 'absolute',
     bottom: 0,
@@ -698,60 +737,149 @@ const styles = StyleSheet.create({
     padding: 16,
     backgroundColor: COLORS.background,
     borderTopWidth: 2,
-    borderTopColor: COLORS.cardBorder,
+    borderTopColor: COLORS.cardBorder
   },
   buttonContainer: {
     height: 50,
     borderRadius: 16,
     justifyContent: 'center',
     alignItems: 'center',
-    width: '100%',
-    borderWidth: 0, // Border controlled by color prop usually
+    borderBottomWidth: 4,
   },
   buttonText: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: 'bold',
-    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    letterSpacing: 1
   },
-  // Path
-  pathContainer: {
-      paddingVertical: 40,
+  // Loading
+  loadingTitle: {
+      color: COLORS.white,
+      fontSize: 20,
+      fontWeight: 'bold',
+      textAlign: 'center',
+      marginBottom: 10
+  },
+  loadingSubtitle: {
+      color: COLORS.gray,
+      fontSize: 16,
+      textAlign: 'center',
+      paddingHorizontal: 40
+  },
+  // Home Top Bar
+  topBar: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      borderBottomWidth: 2,
+      borderBottomColor: COLORS.cardBorder,
+      backgroundColor: COLORS.background
+  },
+  flagButton: {
+      padding: 4
+  },
+  statContainer: {
+      flexDirection: 'row',
       alignItems: 'center'
   },
-  nodeRow: {
-      marginVertical: 10,
-      width: width,
-      alignItems: 'center',
-      justifyContent: 'center',
+  statText: {
+      fontSize: 15,
+      fontWeight: 'bold'
   },
-  node: {
-      width: 70,
-      height: 70,
-      borderRadius: 35,
+  unitHeader: {
+      backgroundColor: COLORS.primary,
+      margin: 16,
+      padding: 16,
+      borderRadius: 12,
+      borderBottomWidth: 4,
+      borderColor: COLORS.primaryDark,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center'
+  },
+  unitSectionText: {
+      color: '#FFFFFFAA',
+      fontWeight: '800',
+      fontSize: 12,
+      textTransform: 'uppercase',
+      marginBottom: 4
+  },
+  unitTitleText: {
+      color: COLORS.white,
+      fontSize: 18,
+      fontWeight: 'bold'
+  },
+  guideButton: {
+      width: 44,
+      height: 44,
+      borderRadius: 12,
+      backgroundColor: 'rgba(0,0,0,0.1)',
+      justifyContent: 'center',
+      alignItems: 'center'
+  },
+  // Path
+  pathScroll: {
+      paddingBottom: 100,
+      alignItems: 'center'
+  },
+  pathWrapper: {
+      marginVertical: 20
+  },
+  nodeRow: {
+      height: 90,
+      justifyContent: 'center',
+      alignItems: 'center',
+      width: width,
+      maxWidth: 500,
+  },
+  circleNode: {
+      width: 72,
+      height: 72,
+      borderRadius: 36,
       justifyContent: 'center',
       alignItems: 'center',
       zIndex: 10
   },
-  nodeActive: {
-      backgroundColor: COLORS.primary,
-  },
-  nodeLocked: {
-      backgroundColor: '#202F36',
-  },
-  nodeCompleted: {
-      backgroundColor: COLORS.highlight,
-  },
-  nodeShadow: {
+  nodeDepth: {
       position: 'absolute',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: -6,
-      borderRadius: 35,
-      zIndex: -1
+      width: 72,
+      height: 72,
+      borderRadius: 36,
+      top: 6, // creates the 3d offset
+      zIndex: 5
   },
-  // Bottom Bar
-  bottomBar: {
+  startTooltip: {
+      position: 'absolute',
+      top: -45,
+      backgroundColor: COLORS.white,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 12,
+      borderWidth: 2,
+      borderColor: '#E5E5E5'
+  },
+  startTooltipText: {
+      color: COLORS.primary,
+      fontWeight: 'bold',
+      fontSize: 14
+  },
+  tooltipArrow: {
+      position: 'absolute',
+      bottom: -6,
+      left: '50%',
+      marginLeft: -6,
+      width: 12,
+      height: 12,
+      backgroundColor: COLORS.white,
+      transform: [{rotate: '45deg'}],
+      borderBottomWidth: 2,
+      borderRightWidth: 2,
+      borderColor: '#E5E5E5'
+  },
+  // Bottom Nav
+  bottomNav: {
       height: 80,
       flexDirection: 'row',
       backgroundColor: COLORS.background,
@@ -761,87 +889,126 @@ const styles = StyleSheet.create({
       alignItems: 'center',
       paddingBottom: 10
   },
-  tabItem: {
-      padding: 10,
-      justifyContent: 'center',
-      alignItems: 'center'
+  navItem: {
+      padding: 10
   },
   // Profile
   profileHeader: {
       flexDirection: 'row',
-      justifyContent: 'center',
       alignItems: 'center',
       padding: 16,
       borderBottomWidth: 2,
-      borderBottomColor: COLORS.cardBorder
+      borderColor: COLORS.cardBorder
   },
-  headerTitle: {
+  screenTitle: {
+      color: COLORS.gray,
       fontSize: 18,
-      fontWeight: 'bold',
-      color: COLORS.gray
+      fontWeight: 'bold'
+  },
+  profileCard: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      marginBottom: 20
   },
   profileName: {
-      fontSize: 24,
+      fontSize: 26,
       fontWeight: 'bold',
-      color: COLORS.white,
-      marginTop: 10
+      color: COLORS.white
   },
-  profileHandle: {
+  profileUsername: {
       color: COLORS.gray,
+      fontSize: 15,
       marginBottom: 8
   },
-  profileJoinDate: {
-      color: COLORS.gray,
-      fontSize: 12
+  profileJoin: {
+      color: COLORS.darkGray,
+      fontSize: 14,
+      marginBottom: 16
   },
-  profileStat: {
+  followStats: {
+      flexDirection: 'row'
+  },
+  followLabel: {
       color: COLORS.gray,
       fontSize: 14
   },
-  avatarLarge: {
+  followCount: {
+      color: COLORS.white,
+      fontWeight: 'bold',
+      fontSize: 16
+  },
+  avatarContainer: {
       width: 80,
       height: 80,
-      backgroundColor: '#9558B5', // Purple from screenshot
       borderRadius: 40,
+      backgroundColor: COLORS.purple,
       justifyContent: 'center',
       alignItems: 'center',
       borderWidth: 2,
-      borderColor: COLORS.background, // Should be dashed in design but simple here
+      borderColor: COLORS.background
+  },
+  actionRow: {
+      flexDirection: 'row',
+      marginBottom: 24
+  },
+  actionButton: {
+      height: 45,
+      borderRadius: 14,
+      justifyContent: 'center',
+      alignItems: 'center',
+      borderBottomWidth: 4
+  },
+  actionButtonText: {
+      color: COLORS.background,
+      fontWeight: 'bold',
+      fontSize: 14,
+      letterSpacing: 0.5
   },
   divider: {
       height: 2,
       backgroundColor: COLORS.cardBorder,
-      marginVertical: 20
+      marginBottom: 24
   },
-  sectionTitle: {
+  sectionHeader: {
       fontSize: 20,
       fontWeight: 'bold',
       color: COLORS.white,
       marginBottom: 16
   },
-  statsGrid: {
+  statsRow: {
       flexDirection: 'row',
-      flexWrap: 'wrap',
       gap: 12
   },
-  statBox: {
-      width: '48%',
+  statCard: {
+      flex: 1,
       borderWidth: 2,
       borderColor: COLORS.cardBorder,
       borderRadius: 16,
-      padding: 16
+      padding: 12,
   },
-  statValue: {
+  statVal: {
+      color: COLORS.white,
       fontSize: 18,
       fontWeight: 'bold',
-      color: COLORS.white
+      marginTop: 4
   },
-  statLabel: {
-      fontSize: 14,
-      color: COLORS.gray
+  statLbl: {
+      color: COLORS.gray,
+      fontSize: 13
   },
-  badge: {
+  badgeItem: {
       alignItems: 'center',
       marginRight: 20
+  },
+  badgeCircle: {
+      width: 70,
+      height: 70,
+      borderRadius: 35,
+      backgroundColor: COLORS.highlight,
+      marginBottom: 8
+  },
+  badgeText: {
+      color: COLORS.white,
+      fontWeight: 'bold'
   }
 });
