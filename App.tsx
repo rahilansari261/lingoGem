@@ -18,7 +18,10 @@ import {
   Trophy, 
   Shield, 
   Gift,
-  Volume2
+  Volume2,
+  Heart,
+  MessageCircle,
+  Flag
 } from 'lucide-react';
 
 // --- Constants & Types ---
@@ -47,11 +50,37 @@ const COLORS = {
   darkGray: '#4B4B4B',
   
   error: '#FF4B4B',
+  errorDark: '#EA2B2B',
   
-  progressTrack: '#37464F'
+  progressTrack: '#37464F',
+  
+  successBg: '#D7FFB8',
+  successText: '#58A700',
+  
+  errorBg: '#FFDFE0',
+  errorText: '#EA2B2B'
 };
 
-type ScreenName = 'SPLASH' | 'LANGUAGE' | 'PROFICIENCY' | 'SOURCE' | 'REASON' | 'GOAL' | 'LOADING' | 'HOME' | 'PROFILE';
+type ScreenName = 'SPLASH' | 'LANGUAGE' | 'PROFICIENCY' | 'SOURCE' | 'REASON' | 'GOAL' | 'LOADING' | 'HOME' | 'PROFILE' | 'CHALLENGE';
+
+const STATIC_CHALLENGES = [
+  {
+    id: 1,
+    question: "Je vais à Bordeaux.",
+    words: ["I", "am", "going", "to", "Bordeaux", "how", "boy", "Mexico", "lot"],
+    correct: ["I", "am", "going", "to", "Bordeaux"],
+    character: "👱‍♂️",
+    type: "translate"
+  },
+  {
+    id: 2,
+    question: "Yo como, tú comes, él come.",
+    words: ["you", "eats", "eat", "I am", "I", "woman", "eat", "water", "he", "she"],
+    correct: ["I", "eat", "you", "eat", "he", "eats"],
+    character: "👩‍🦱",
+    type: "translate"
+  }
+];
 
 // --- Reusable Components ---
 
@@ -66,7 +95,7 @@ const DuoButton = ({
   
   let bgColor = COLORS.primary;
   let borderColor = COLORS.primaryDark;
-  let textColor = '#000000'; // Black text on Green
+  let textColor = '#131F24'; // Dark text on primary buttons in dark mode often, or white. Let's stick to dark on green.
 
   if (variant === 'secondary') {
     bgColor = COLORS.background;
@@ -80,11 +109,10 @@ const DuoButton = ({
     bgColor = 'transparent';
     borderColor = 'transparent';
     textColor = COLORS.secondary;
-  }
-
-  // Override for specific 'continue' button look in dark mode (Green with black text)
-  if (variant === 'primary') {
-     textColor = '#131F24'; 
+  } else if (variant === 'danger') {
+    bgColor = COLORS.error;
+    borderColor = COLORS.errorDark;
+    textColor = COLORS.white;
   }
 
   return (
@@ -97,17 +125,17 @@ const DuoButton = ({
       style={[
         styles.buttonContainer,
         {
-          backgroundColor: bgColor,
-          borderColor: borderColor,
-          borderBottomWidth: isPressed ? 0 : 4,
+          backgroundColor: disabled ? COLORS.cardBorder : bgColor,
+          borderColor: disabled ? COLORS.cardBorder : borderColor,
+          borderBottomWidth: isPressed || disabled ? 0 : 4,
           borderWidth: variant === 'outline' ? 2 : 0,
           transform: [{ translateY: isPressed ? 4 : 0 }],
-          opacity: disabled ? 0.5 : 1
+          opacity: disabled ? 0.6 : 1
         },
         style
       ]}
     >
-      <Text style={[styles.buttonText, { color: textColor }]}>
+      <Text style={[styles.buttonText, { color: disabled ? COLORS.gray : textColor }]}>
         {title}
       </Text>
     </TouchableOpacity>
@@ -137,9 +165,9 @@ const SelectionCard = ({ label, icon, selected, onPress }: any) => (
   </TouchableOpacity>
 );
 
-const ProgressBar = ({ progress }: { progress: number }) => (
+const ProgressBar = ({ progress, color = COLORS.primary }: { progress: number, color?: string }) => (
   <View style={styles.progressTrack}>
-    <View style={[styles.progressBar, { width: `${progress * 100}%` }]} />
+    <View style={[styles.progressBar, { width: `${progress * 100}%`, backgroundColor: color }]} />
   </View>
 );
 
@@ -155,6 +183,34 @@ const Mascot = ({ text }: { text?: string }) => (
     )}
   </View>
 );
+
+const WordButton = ({ word, onPress, isSelected, disabled }: any) => {
+    return (
+        <View style={{ padding: 4 }}>
+            <View style={{ height: 50, borderRadius: 12, backgroundColor: isSelected ? COLORS.cardBorder : 'transparent' }}>
+                {!isSelected && (
+                    <TouchableOpacity
+                        activeOpacity={0.7}
+                        onPress={onPress}
+                        disabled={disabled}
+                        style={{
+                            backgroundColor: COLORS.background,
+                            paddingHorizontal: 16,
+                            paddingVertical: 12,
+                            borderRadius: 12,
+                            borderWidth: 2,
+                            borderColor: COLORS.cardBorder,
+                            borderBottomWidth: 4,
+                            marginBottom: 4 // Space for shadow
+                        }}
+                    >
+                        <Text style={{ color: COLORS.white, fontWeight: 'bold', fontSize: 16 }}>{word}</Text>
+                    </TouchableOpacity>
+                )}
+            </View>
+        </View>
+    )
+}
 
 // --- Screens ---
 
@@ -251,17 +307,196 @@ const SelectionScreen = ({
   );
 };
 
+const ChallengeScreen = ({ onFinish }: any) => {
+    const [currentIdx, setCurrentIdx] = useState(0);
+    const [selectedWords, setSelectedWords] = useState<string[]>([]);
+    const [status, setStatus] = useState<'IDLE' | 'CORRECT' | 'WRONG'>('IDLE');
+    
+    const challenge = STATIC_CHALLENGES[currentIdx];
+    
+    // Initialize available words from the challenge data
+    // In a real app we'd shuffle these.
+    const [wordBank, setWordBank] = useState<string[]>(challenge.words);
+
+    // Reset state when challenge changes
+    useEffect(() => {
+        setSelectedWords([]);
+        setWordBank(STATIC_CHALLENGES[currentIdx].words);
+        setStatus('IDLE');
+    }, [currentIdx]);
+
+    const handleWordSelect = (word: string, fromBank: boolean) => {
+        if (status !== 'IDLE') return;
+
+        if (fromBank) {
+            // Move from Bank to Selection
+            // We don't remove from bank visually to keep layout stable, we mark used
+            setSelectedWords([...selectedWords, word]);
+        } else {
+            // Remove from Selection (last instance of this word)
+            const index = selectedWords.lastIndexOf(word);
+            if (index > -1) {
+                const newSelected = [...selectedWords];
+                newSelected.splice(index, 1);
+                setSelectedWords(newSelected);
+            }
+        }
+    };
+
+    const handleCheck = () => {
+        const userAnswer = selectedWords.join(' ');
+        const correctAnswer = challenge.correct.join(' ');
+        
+        if (userAnswer === correctAnswer) {
+            setStatus('CORRECT');
+        } else {
+            setStatus('WRONG');
+        }
+    };
+
+    const handleContinue = () => {
+        if (currentIdx < STATIC_CHALLENGES.length - 1) {
+            setCurrentIdx(prev => prev + 1);
+        } else {
+            onFinish();
+        }
+    };
+
+    // Calculate progress
+    const progress = (currentIdx / STATIC_CHALLENGES.length);
+
+    return (
+        <SafeAreaView style={styles.container}>
+            <View style={styles.header}>
+                <TouchableOpacity onPress={onFinish} style={{ marginRight: 16 }}>
+                    <X color={COLORS.gray} size={28} />
+                </TouchableOpacity>
+                <ProgressBar progress={progress + (status === 'CORRECT' ? 0.1 : 0)} />
+                <View style={{flexDirection: 'row', alignItems: 'center', marginLeft: 16}}>
+                    <Heart color={COLORS.error} fill={COLORS.error} size={24} />
+                    <Text style={{color: COLORS.error, fontWeight: 'bold', fontSize: 16, marginLeft: 6}}>5</Text>
+                </View>
+            </View>
+
+            <View style={{flex: 1, padding: 20}}>
+                <Text style={styles.challengeTitle}>Translate this sentence</Text>
+                
+                <View style={{flexDirection: 'row', alignItems: 'center', marginBottom: 40, marginTop: 20}}>
+                    <Text style={{fontSize: 80, marginRight: 10}}>{challenge.character}</Text>
+                    <View style={styles.speechBubble}>
+                        <View style={{flexDirection: 'row', alignItems: 'center', gap: 10}}>
+                             <Volume2 color={COLORS.secondary} size={24} />
+                             <Text style={styles.questionText}>{challenge.question}</Text>
+                        </View>
+                        <View style={[styles.speechTail, { 
+                            left: -10, 
+                            bottom: '50%',
+                            top: '50%',
+                            transform: [{rotate: '90deg'}, {translateX: 6}] 
+                        }]} />
+                    </View>
+                </View>
+
+                {/* Answer Area */}
+                <View style={styles.answerArea}>
+                    {selectedWords.map((word, idx) => (
+                        <WordButton 
+                            key={`sel-${idx}`} 
+                            word={word} 
+                            onPress={() => handleWordSelect(word, false)} 
+                        />
+                    ))}
+                    {/* Placeholder Lines */}
+                    {selectedWords.length === 0 && (
+                        <View style={{borderBottomWidth: 2, borderBottomColor: COLORS.cardBorder, width: '100%', height: 40, position: 'absolute', top: 0}} />
+                    )}
+                </View>
+
+                {/* Word Bank */}
+                <View style={styles.wordBank}>
+                    {wordBank.map((word, idx) => {
+                        // Check how many times this word appears in bank vs selection to handle duplicates if any
+                        // For simplicity, simple count check
+                        const bankCount = wordBank.filter(w => w === word).length;
+                        const selCount = selectedWords.filter(w => w === word).length;
+                        const isSelected = selCount >= bankCount && bankCount > 0; // Very basic logic
+
+                        // Better logic: Map indices. But for this static mock, simple visibility toggle is okay.
+                        // Actually, let's just use the index to track "used" status if we had unique IDs. 
+                        // Since we have simple strings, let's just hide the Nth instance.
+                        
+                        // Let's rely on a simpler visual: if word is in selectedWords, hide it? 
+                        // Issue: multiple same words. 
+                        // Fix: Count instances in `selectedWords`. 
+                        const instancesInSelection = selectedWords.filter(w => w === word).length;
+                        // We need to know if *this specific button* represents an already selected instance.
+                        // We can't easily know without unique IDs. 
+                        // Hack for visual: Count how many times `word` appears before this index in `wordBank`.
+                        const previousInstances = wordBank.slice(0, idx).filter(w => w === word).length;
+                        const isUsed = instancesInSelection > previousInstances;
+
+                        return (
+                            <WordButton 
+                                key={`bank-${idx}`} 
+                                word={word} 
+                                isSelected={isUsed}
+                                onPress={() => handleWordSelect(word, true)}
+                                disabled={isUsed}
+                            />
+                        );
+                    })}
+                </View>
+            </View>
+
+            {/* Footer / Feedback */}
+            <View style={[styles.feedbackSheet, 
+                status === 'CORRECT' ? { backgroundColor: COLORS.successBg, borderColor: COLORS.successBg } :
+                status === 'WRONG' ? { backgroundColor: COLORS.errorBg, borderColor: COLORS.errorBg } :
+                { backgroundColor: COLORS.background, borderColor: COLORS.cardBorder }
+            ]}>
+                {status === 'CORRECT' && (
+                    <View style={{flexDirection: 'row', alignItems: 'center', marginBottom: 16}}>
+                        <View style={{backgroundColor: COLORS.white, borderRadius: 20, padding: 4, marginRight: 10}}>
+                            <Check size={24} color={COLORS.primary} strokeWidth={4} />
+                        </View>
+                        <Text style={{color: COLORS.successText, fontSize: 24, fontWeight: 'bold'}}>Awesome!</Text>
+                    </View>
+                )}
+                
+                {status === 'WRONG' && (
+                    <View style={{marginBottom: 16}}>
+                        <View style={{flexDirection: 'row', alignItems: 'center', marginBottom: 8}}>
+                             <View style={{backgroundColor: COLORS.white, borderRadius: 20, padding: 4, marginRight: 10}}>
+                                <X size={24} color={COLORS.error} strokeWidth={4} />
+                            </View>
+                            <Text style={{color: COLORS.error, fontSize: 24, fontWeight: 'bold'}}>Incorrect</Text>
+                        </View>
+                        <Text style={{color: COLORS.error, fontSize: 16}}>Correct answer: {challenge.correct.join(' ')}</Text>
+                    </View>
+                )}
+
+                <DuoButton 
+                    title={status === 'IDLE' ? "CHECK" : "CONTINUE"}
+                    onPress={status === 'IDLE' ? handleCheck : handleContinue}
+                    variant={status === 'WRONG' ? 'danger' : 'primary'}
+                    disabled={status === 'IDLE' && selectedWords.length === 0}
+                />
+            </View>
+
+        </SafeAreaView>
+    );
+}
+
 const HomeScreen = ({ onNavigate }: any) => {
   // Mock Data for the Path
   const nodes = [
-    { id: 1, status: 'completed', type: 'star', color: COLORS.primary },
-    { id: 2, status: 'completed', type: 'star', color: COLORS.primary },
-    { id: 3, status: 'completed', type: 'chest', color: COLORS.highlight },
-    { id: 4, status: 'active', type: 'star', color: COLORS.primary },
+    { id: 1, status: 'active', type: 'star', color: COLORS.primary },
+    { id: 2, status: 'locked', type: 'star', color: COLORS.gray },
+    { id: 3, status: 'locked', type: 'chest', color: COLORS.highlight },
+    { id: 4, status: 'locked', type: 'star', color: COLORS.gray },
     { id: 5, status: 'locked', type: 'star', color: COLORS.gray },
     { id: 6, status: 'locked', type: 'trophy', color: COLORS.gray },
     { id: 7, status: 'locked', type: 'star', color: COLORS.gray },
-    { id: 8, status: 'locked', type: 'star', color: COLORS.gray },
   ];
 
   return (
@@ -315,6 +550,7 @@ const HomeScreen = ({ onNavigate }: any) => {
                 >
                   <TouchableOpacity 
                     activeOpacity={0.9}
+                    onPress={() => isActive && onNavigate('CHALLENGE')}
                     style={[
                         styles.circleNode,
                         { backgroundColor: node.status === 'locked' ? '#202F36' : node.color }
@@ -585,6 +821,8 @@ export default function App() {
         return <HomeScreen onNavigate={setScreen} />;
       case 'PROFILE':
         return <ProfileScreen onNavigate={setScreen} />;
+      case 'CHALLENGE':
+        return <ChallengeScreen onFinish={() => setScreen('HOME')} />;
       default:
         return <SplashScreen />;
     }
@@ -639,7 +877,6 @@ const styles = StyleSheet.create({
   },
   progressBar: {
     height: '100%',
-    backgroundColor: COLORS.primary,
     borderRadius: 8
   },
   // Typography
@@ -1010,5 +1247,46 @@ const styles = StyleSheet.create({
   badgeText: {
       color: COLORS.white,
       fontWeight: 'bold'
+  },
+  // Challenge
+  challengeTitle: {
+      color: COLORS.white,
+      fontSize: 24,
+      fontWeight: 'bold',
+      marginBottom: 16
+  },
+  questionText: {
+      color: COLORS.white,
+      fontSize: 18,
+      flex: 1
+  },
+  answerArea: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      minHeight: 100,
+      marginTop: 20,
+      borderTopWidth: 2,
+      borderTopColor: COLORS.cardBorder,
+      paddingTop: 20,
+      alignContent: 'flex-start',
+      gap: 8
+  },
+  wordBank: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      justifyContent: 'center',
+      marginTop: 'auto',
+      marginBottom: 100,
+      gap: 8
+  },
+  feedbackSheet: {
+      position: 'absolute',
+      bottom: 0,
+      left: 0,
+      right: 0,
+      padding: 24,
+      borderTopWidth: 2,
+      minHeight: 140,
+      justifyContent: 'space-between'
   }
 });
